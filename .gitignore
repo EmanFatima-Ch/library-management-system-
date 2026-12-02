@@ -2,6 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-database/*.db
+*.db
 .pytest_cache/
 .env
