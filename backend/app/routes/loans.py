@@ -25,6 +25,14 @@ def list_loans():
     return jsonify(loans=[loan.to_dict() for loan in loans])
 
 
+@bp.get("/mine")
+@login_required
+def list_my_loans():
+    user = current_user()
+    loans = Loan.query.filter_by(user_id=user.id).order_by(Loan.borrowed_at.desc()).all()
+    return jsonify(loans=[loan.to_dict() for loan in loans])
+
+
 @bp.get("/<int:loan_id>")
 @login_required
 def get_loan(loan_id):

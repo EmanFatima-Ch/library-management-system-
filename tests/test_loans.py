@@ -7,6 +7,7 @@ def test_loans_require_login_and_member_role(app, member_client, book_factory, u
     book = book_factory()
     unauthenticated_client = app.test_client()
     assert unauthenticated_client.get("/api/loans").status_code == 401
+    assert unauthenticated_client.get("/api/loans/mine").status_code == 401
     assert unauthenticated_client.post("/api/loans", json={"book_id": book.id}).status_code == 401
     assert member_client.post("/api/loans", json={}).status_code == 400
     assert member_client.post("/api/loans", json={"book_id": 999999}).status_code == 404
@@ -14,6 +15,25 @@ def test_loans_require_login_and_member_role(app, member_client, book_factory, u
     assert member_client.post("/api/loans", json={
         "book_id": book.id, "user_id": other.id,
     }).status_code == 403
+
+
+def test_my_loans_returns_empty_list_for_member(member_client):
+    response = member_client.get("/api/loans/mine")
+    assert response.status_code == 200
+    assert response.get_json() == {"loans": []}
+
+
+def test_my_loans_only_returns_current_users_loans(
+    member_client, member, user_factory, book_factory, loan_factory
+):
+    own_loan = loan_factory(member, book_factory(title="My book"))
+    other = user_factory(name="Other", email="other@example.com")
+    loan_factory(other, book_factory(title="Other book"))
+
+    response = member_client.get("/api/loans/mine")
+    assert response.status_code == 200
+    loans = response.get_json()["loans"]
+    assert [loan["id"] for loan in loans] == [own_loan.id]
 
 
 def test_duplicate_guard_copy_limit_and_return(member_client, book_factory):
