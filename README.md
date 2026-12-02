@@ -1,0 +1,26 @@
+# Library Management System (LMS)
+
+A collaborative web-based Library Management System built with a Python/Flask backend, modular frontend views, automated `pytest` test suite, and GitHub Actions CI/CD workflows.
+
+## Team Members
+- **Eman Fatima** (Team Leader)
+- **Amna Shafiq**
+- **Fatima Farhan**
+- **Laiba Shafi**
+
+## Key Features
+- **Empty-Database Startup:** Initializes new databases with zero default seed users or books while preserving user registration and keeping local SQLite database files untracked.
+- **Authentication & Roles:** Supports account registration, sign-in/sign-out, and role-based access (`member` and `admin`).
+- **Catalogue & Book Management:** Browse/search books and categories, and manage books/copies with administrator privileges.
+- **Loans Workflow (`#/loans`):** View current user loans via the authenticated `GET /api/loans/mine` endpoint with empty-state handling when no loans exist.
+- **Dashboard & Stats:** Displays library overview metrics and operational views.
+
+## Branching & CI/CD Workflow
+- `main`: Production/release branch (updated via Pull Requests from `development`, tagged with `v1.0.0`).
+- `development`: Integration and staging branch (`LMS CI Pipeline` and `LMS CD Staging` workflows).
+- Feature and bug-fix branches (`fix/*`, `feature/*`, `docs/*`) merge into `development` via Pull Requests.
+
+## Local Setup & Testing
+1. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
