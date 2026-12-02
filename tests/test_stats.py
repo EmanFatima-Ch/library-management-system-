@@ -18,6 +18,7 @@ def test_stats_counts(admin_client, member, admin, book_factory, loan_factory):
     response = admin_client.get("/api/stats")
     assert response.status_code == 200
     data = response.get_json()
+    assert data["titles"] == 1
     assert data["total_users"] == 2
     assert data["active_users"] == 2
     assert data["total_books"] == 2
