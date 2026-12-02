@@ -2,12 +2,14 @@ from flask import Blueprint, jsonify
 
 from ..extensions import db
 from ..models import Book, Loan, User, utcnow
+from ..utils import admin_required
 
 
 bp = Blueprint("stats", __name__, url_prefix="/api/stats")
 
 
 @bp.route("", methods=["GET"])
+@admin_required
 def get_stats():
     total_users = db.session.execute(
         db.select(db.func.count()).select_from(User)
