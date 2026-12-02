@@ -1,0 +1,25 @@
+name: LMS CD Staging
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://AmnaShafiq.pythonanywhere.com
+
+    steps:
+      - name: Reload PythonAnywhere web app
+        run: |
+          curl -f -X POST \
+            -H "Authorization: Token ${{ secrets.PYTHONANYWHERE_API_TOKEN }}" \
+            https://www.pythonanywhere.com/api/v0/user/AmnaShafiq/webapps/AmnaShafiq.pythonanywhere.com/reload/
+
+      - name: Verify live staging URL
+        run: |
+          curl -f -s -o /dev/null \
+            https://AmnaShafiq.pythonanywhere.com
