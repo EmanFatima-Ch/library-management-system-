@@ -50,7 +50,7 @@ function render() {
   $("#app").innerHTML = `
     <div class="shell">
       <aside class="side">
-        <div class="brand">Library</div>
+        <div class="brand">Library Management System</div>
         <nav>${links}</nav>
         <div class="who">${esc(me.name)}<small>${me.role === "admin" ? "Administrator" : "Member"}</small>
           <button class="link" id="logout" style="color:#9fd3e6;margin-top:.4rem">Log out</button></div>
