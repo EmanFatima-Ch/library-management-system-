@@ -11,6 +11,9 @@ bp = Blueprint("stats", __name__, url_prefix="/api/stats")
 @bp.route("", methods=["GET"])
 @admin_required
 def get_stats():
+    titles = db.session.execute(
+        db.select(db.func.count()).select_from(Book)
+    ).scalar()
     total_users = db.session.execute(
         db.select(db.func.count()).select_from(User)
     ).scalar()
@@ -40,6 +43,7 @@ def get_stats():
     ).scalar()
 
     return jsonify(
+        titles=titles,
         total_users=total_users,
         active_users=active_users,
         total_books=total_books,

@@ -12,6 +12,18 @@ def test_catalogue_listing_search_and_category(client, book_factory):
     assert category.get_json()["books"][0]["category"] == "Nature"
 
 
+def test_categories_returns_empty_list_and_distinct_values(client, book_factory):
+    assert client.get("/api/books/categories").get_json() == {"categories": []}
+
+    book_factory(title="First", category="Programming")
+    book_factory(title="Second", category="Programming")
+    book_factory(title="Third", category="Nature")
+
+    response = client.get("/api/books/categories")
+    assert response.status_code == 200
+    assert response.get_json() == {"categories": ["Nature", "Programming"]}
+
+
 def test_public_read_missing_record_and_admin_crud(client, member, admin, book_factory):
     book = book_factory(title="Public Book", isbn="123")
     assert client.get("/api/books").status_code == 200

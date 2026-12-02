@@ -97,6 +97,7 @@ async function booksView(el) {
     <div class="head"><h2>Catalogue</h2>${isAdmin ? `<button class="btn" id="addBook">Add book</button>` : ""}</div>
     <div class="toolbar"><input id="q" placeholder="Search title, author or ISBN"><select id="cat"><option value="">All categories</option></select></div>
     <div class="table-wrap" id="list"></div>`;
+  if (isAdmin) $("#addBook").onclick = () => bookForm(null, () => booksView(el));
   const { categories } = await api("GET", "/books/categories");
   $("#cat").innerHTML += categories.map((c) => `<option>${esc(c)}</option>`).join("");
 
@@ -122,7 +123,6 @@ async function booksView(el) {
   let timer;
   $("#q").oninput = () => { clearTimeout(timer); timer = setTimeout(() => guarded(load), 250); };
   $("#cat").onchange = () => guarded(load);
-  if (isAdmin) $("#addBook").onclick = () => bookForm(null, () => booksView(el));
 
   $("#list").onclick = (e) => guarded(async () => {
     const t = e.target.closest("button"); if (!t) return;
@@ -201,12 +201,25 @@ async function allLoansView(el) {
 
 /* ---------- admin ---------- */
 async function dashboardView(el) {
-  const s = await api("GET", "/stats");
+  let res = await api("GET", "/stats");
+  while (res && typeof res === "object" && !Array.isArray(res)) {
+    const nested = res.data ?? res.stats;
+    if (!nested || typeof nested !== "object" || Array.isArray(nested)) break;
+    res = nested;
+  }
+  const titles = res.titles ?? res.total_titles ?? 0;
+  const copies = res.total_books ?? res.total_copies ?? 0;
+  const available = res.available_books ?? res.copies_on_shelf ?? 0;
+  const members = res.total_users ?? res.active_users ?? res.total_members ?? 0;
+  const activeLoans = res.active_loans ?? res.books_on_loan ?? 0;
+  const overdue = res.overdue_loans ?? res.overdue ?? 0;
+  const finesAccruing = res.fines_accruing ?? res.finesAccruing ?? 0;
+  const finesRecorded = res.fines_recorded ?? res.finesRecorded ?? 0;
   const card = (n, label, cls = "") => `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`;
   el.innerHTML = `<div class="head"><h2>Dashboard</h2></div><div class="stats">
-    ${card(s.titles, "Titles")}${card(s.copies, "Total copies")}${card(s.available, "Copies on shelf")}${card(s.members, "Members")}
-    ${card(s.active_loans, "Books on loan")}${card(s.overdue_loans, "Overdue", s.overdue_loans ? "alert" : "")}
-    ${card(s.fines_pending, "Fines accruing")}${card(s.fines_collected, "Fines recorded")}</div>`;
+    ${card(titles, "Titles")}${card(copies, "Total copies")}${card(available, "Copies on shelf")}${card(members, "Members")}
+    ${card(activeLoans, "Books on loan")}${card(overdue, "Overdue", overdue ? "alert" : "")}
+    ${card(finesAccruing, "Fines accruing")}${card(finesRecorded, "Fines recorded")}</div>`;
 }
 
 async function usersView(el) {
