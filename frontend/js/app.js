@@ -75,7 +75,6 @@ function authView(mode = "login") {
       <button class="btn" style="width:100%;margin-top:.5rem">${reg ? "Create account" : "Sign in"}</button>
       <p class="hint">${reg ? "Already registered?" : "New here?"}
         <button type="button" class="link" id="switch">${reg ? "Sign in" : "Create an account"}</button></p>
-      ${reg ? "" : `<p class="hint">Demo: admin@library.com / admin123 &nbsp;·&nbsp; member@library.com / member123</p>`}
     </form></div>`;
   $("#switch").onclick = () => authView(reg ? "login" : "register");
   $("#authForm").onsubmit = async (e) => {
