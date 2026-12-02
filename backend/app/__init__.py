@@ -39,8 +39,19 @@ def create_app(config=Config):
     with app.app_context():
         os.makedirs(os.path.join(os.path.dirname(FRONTEND_DIR), "database"), exist_ok=True)
         db.create_all()
-        if not app.config.get("TESTING"):
-            from .seed import seed_defaults
-            seed_defaults()
+        admin_email = (app.config.get("INITIAL_ADMIN_EMAIL") or "").strip().lower()
+        admin_password = app.config.get("INITIAL_ADMIN_PASSWORD")
+        if bool(admin_email) != bool(admin_password):
+            raise ValueError(
+                "Set both INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD to bootstrap an administrator."
+            )
+        if admin_email:
+            from .models import User
+
+            if User.query.first() is None:
+                admin = User(name="Administrator", email=admin_email, role="admin")
+                admin.set_password(admin_password)
+                db.session.add(admin)
+                db.session.commit()
 
     return app

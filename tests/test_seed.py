@@ -1,8 +1,6 @@
 from app import create_app
 from app.config import TestConfig
-from app.extensions import db
-from app.models import Book, User
-from app.seed import SAMPLE_BOOKS, seed_defaults
+from app.models import Book, Loan, User
 
 
 class SeedConfig(TestConfig):
@@ -11,17 +9,26 @@ class SeedConfig(TestConfig):
     SECRET_KEY = "seed-test"
 
 
-def test_seed_defaults_and_idempotency():
+class AdminBootstrapConfig(SeedConfig):
+    INITIAL_ADMIN_EMAIL = "admin@example.com"
+    INITIAL_ADMIN_PASSWORD = "bootstrap-test-password"
+
+
+def test_app_startup_creates_empty_database():
     app = create_app(SeedConfig)
     with app.app_context():
-        assert User.query.filter_by(email="admin@library.com").first() is not None
-        assert User.query.filter_by(email="member@library.com").first() is not None
-        assert Book.query.count() == len(SAMPLE_BOOKS)
+        assert User.query.count() == 0
+        assert Book.query.count() == 0
+        assert Loan.query.count() == 0
 
-        user_count = User.query.count()
-        book_count = Book.query.count()
-        seed_defaults()
 
-        assert User.query.count() == user_count
-        assert Book.query.count() == book_count
-        db.session.remove()
+def test_admin_bootstrap_creates_only_configured_admin():
+    app = create_app(AdminBootstrapConfig)
+    with app.app_context():
+        users = User.query.all()
+        assert len(users) == 1
+        assert users[0].email == "admin@example.com"
+        assert users[0].role == "admin"
+        assert users[0].check_password("bootstrap-test-password")
+        assert Book.query.count() == 0
+        assert Loan.query.count() == 0

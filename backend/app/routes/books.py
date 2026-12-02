@@ -27,6 +27,14 @@ def list_books():
     return jsonify(books=[book.to_dict() for book in books])
 
 
+@bp.get("/categories")
+def list_categories():
+    categories = db.session.execute(
+        db.select(Book.category).distinct().order_by(Book.category.asc())
+    ).scalars().all()
+    return jsonify(categories=categories)
+
+
 @bp.get("/<int:book_id>")
 def get_book(book_id):
     book = db.session.get(Book, book_id)

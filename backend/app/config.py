@@ -9,6 +9,8 @@ class Config:
         "DATABASE_URL", "sqlite:///" + os.path.join(ROOT_DIR, "database", "library.db")
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    INITIAL_ADMIN_EMAIL = os.environ.get("INITIAL_ADMIN_EMAIL")
+    INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD")
 
     # Library rules
     LOAN_DAYS = 14          # how long a book can be kept
@@ -19,3 +21,5 @@ class Config:
 class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    INITIAL_ADMIN_EMAIL = None
+    INITIAL_ADMIN_PASSWORD = None
