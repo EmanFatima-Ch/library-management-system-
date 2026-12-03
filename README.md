@@ -24,3 +24,13 @@ A collaborative web-based Library Management System built with a Python/Flask ba
 1. Install dependencies:
    ```bash
    pip install -r requirements.txt
+   ```
+2. Run the local app:
+   ```bash
+   python run.py
+   ```
+   Open `http://127.0.0.1:5000` in your browser.
+3. Run the test suite:
+   ```bash
+   python -m pytest -v
+   ```
