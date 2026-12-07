@@ -5,6 +5,41 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "nu
 
 let me = null;
 const modal = $("#modal");
+const confirmModal = $("#confirmModal");
+
+function confirmAction(title, message, confirmText = "Confirm", danger = false) {
+  return new Promise((resolve) => {
+    confirmModal.innerHTML = `
+      <div class="confirm-icon${danger ? " danger" : ""}" aria-hidden="true">${danger ? "!" : "?"}</div>
+      <h3 id="confirmTitle">${esc(title)}</h3>
+      <p class="confirm-message">${esc(message)}</p>
+      <div class="form-actions">
+        <button type="button" class="btn ghost" id="confirmCancel">Cancel</button>
+        <button type="button" class="btn${danger ? " danger" : ""}" id="confirmAccept">${esc(confirmText)}</button>
+      </div>`;
+    let settled = false;
+    const finish = (confirmed) => {
+      if (settled) return;
+      settled = true;
+      confirmModal.close();
+      resolve(confirmed);
+    };
+    $("#confirmCancel", confirmModal).onclick = () => finish(false);
+    $("#confirmAccept", confirmModal).onclick = () => finish(true);
+    confirmModal.onclose = () => finish(false);
+    confirmModal.showModal();
+  });
+}
+
+async function runWithBusy(button, action) {
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    await action();
+  } finally {
+    button.disabled = false;
+  }
+}
 
 function toast(msg) {
   const t = $("#toast");
@@ -23,9 +58,9 @@ async function guarded(fn) {
 /* ---------- routes ---------- */
 const ROUTES = {
   books:     { label: "Catalogue",    view: booksView },
-  loans:     { label: "My loans",     view: myLoansView },
+  loans:     { label: "My record",    view: myLoansView },
   dashboard: { label: "Dashboard",    view: dashboardView, admin: true },
-  allloans:  { label: "All loans",    view: allLoansView,  admin: true },
+  allloans:  { label: "Borrow records", view: allLoansView, admin: true },
   users:     { label: "Members",      view: usersView,     admin: true },
 };
 
@@ -57,7 +92,16 @@ function render() {
       </aside>
       <main id="view"></main>
     </div>`;
-  $("#logout").onclick = async () => { await api("POST", "/auth/logout"); me = null; render(); };
+  $("#logout").onclick = async (e) => {
+    const logoutButton = e.currentTarget;
+    if (!await confirmAction("Log out?", "End your current library session?", "Log out", true)) return;
+    await runWithBusy(logoutButton, async () => {
+      await api("POST", "/auth/logout");
+      me = null;
+      location.hash = "";
+      render();
+    });
+  };
   guarded(() => route.view($("#view")));
 }
 
@@ -79,13 +123,30 @@ function authView(mode = "login") {
   $("#switch").onclick = () => authView(reg ? "login" : "register");
   $("#authForm").onsubmit = async (e) => {
     e.preventDefault();
-    const body = { email: $("#email").value, password: $("#password").value };
-    if (reg) body.name = $("#name").value;
-    try {
-      me = (await api("POST", reg ? "/auth/register" : "/auth/login", body)).user;
-      location.hash = me.role === "admin" ? "#/dashboard" : "#/books";
-      render();
-    } catch (err) { $("#authErr").textContent = err.message; }
+    const email = $("#email").value.trim();
+    const password = $("#password").value;
+    const name = reg ? $("#name").value.trim() : "";
+    if (reg && name.length < 1) {
+      $("#authErr").textContent = "Name is required.";
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      $("#authErr").textContent = "Enter a valid email address.";
+      return;
+    }
+    if (password.length < 6) {
+      $("#authErr").textContent = "Password must be at least 6 characters.";
+      return;
+    }
+    const body = { email, password };
+    if (reg) body.name = name;
+    await runWithBusy(e.submitter, async () => {
+      try {
+        me = (await api("POST", reg ? "/auth/register" : "/auth/login", body)).user;
+        location.hash = me.role === "admin" ? "#/dashboard" : "#/books";
+        render();
+      } catch (err) { $("#authErr").textContent = err.message; }
+    });
   };
 }
 
@@ -102,7 +163,7 @@ async function booksView(el) {
 
   let books = [];
   const load = async () => {
-    const params = new URLSearchParams({ q: $("#q").value, category: $("#cat").value });
+    const params = new URLSearchParams({ search: $("#q").value, category: $("#cat").value });
     books = (await api("GET", `/books?${params}`)).books;
     $("#list").innerHTML = books.length ? `<table>
       <thead><tr><th>Book</th><th>Category</th><th>Availability</th><th></th></tr></thead><tbody>
@@ -126,14 +187,28 @@ async function booksView(el) {
   $("#list").onclick = (e) => guarded(async () => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.borrow) {
-      const { loan } = await api("POST", "/loans", { book_id: +t.dataset.borrow });
-      toast(`Borrowed. Return by ${fmtDate(loan.due_date)}.`);
-      await load();
+      const confirmed = await confirmAction("Borrow this book?", "Confirm that you want to borrow this title.", "Borrow");
+      if (!confirmed) return;
+      await runWithBusy(t, async () => {
+        const { loan } = await api("POST", "/loans", { book_id: +t.dataset.borrow });
+        toast(`Borrowed. Return by ${fmtDate(loan.due_date)}.`);
+        await load();
+      });
     } else if (t.dataset.edit) {
       bookForm(books.find((b) => b.id === +t.dataset.edit), () => booksView(el));
-    } else if (t.dataset.del && confirm("Delete this book from the catalogue?")) {
-      await api("DELETE", `/books/${t.dataset.del}`);
-      toast("Book deleted."); booksView(el);
+    } else if (t.dataset.del) {
+      const confirmed = await confirmAction(
+        "Delete this book?",
+        "This removes the book from the catalogue.",
+        "Delete",
+        true,
+      );
+      if (!confirmed) return;
+      await runWithBusy(t, async () => {
+        await api("DELETE", `/books/${t.dataset.del}`);
+        toast("Book deleted.");
+        booksView(el);
+      });
     }
   });
 }
@@ -151,12 +226,24 @@ function bookForm(book, done) {
   $("#cancel").onclick = () => modal.close();
   $("#bookForm").onsubmit = async (e) => {
     e.preventDefault();
-    const body = { title: $("#f_title").value, author: $("#f_author").value, category: $("#f_cat").value,
-                   total_copies: $("#f_copies").value, isbn: $("#f_isbn").value };
-    try {
-      await (book ? api("PUT", `/books/${book.id}`, body) : api("POST", "/books", body));
-      modal.close(); toast(book ? "Book updated." : "Book added."); done();
-    } catch (err) { $("#formErr").textContent = err.message; }
+    const title = $("#f_title").value.trim();
+    const author = $("#f_author").value.trim();
+    const copies = Number($("#f_copies").value);
+    if (!title || !author) {
+      $("#formErr").textContent = "Title and author are required.";
+      return;
+    }
+    if (!Number.isInteger(copies) || copies < 1) {
+      $("#formErr").textContent = "Copies must be a positive whole number.";
+      return;
+    }
+    const body = { title, author, category: $("#f_cat").value.trim(), total_copies: copies, isbn: $("#f_isbn").value.trim() };
+    await runWithBusy(e.submitter, async () => {
+      try {
+        await (book ? api("PUT", `/books/${book.id}`, body) : api("POST", "/books", body));
+        modal.close(); toast(book ? "Book updated." : "Book added."); done();
+      } catch (err) { $("#formErr").textContent = err.message; }
+    });
   };
 }
 
@@ -166,20 +253,27 @@ const fineCell = (l) => (l.fine ? `<span class="pill warn">${l.fine} fine</span>
 
 async function myLoansView(el) {
   const { loans } = await api("GET", "/loans/mine");
-  el.innerHTML = `<div class="head"><h2>My loans</h2></div><div class="table-wrap">${loans.length ? `<table>
+  el.innerHTML = `<div class="head"><h2>My record</h2></div><div class="table-wrap">${loans.length ? `<table>
     <thead><tr><th>Book</th><th>Borrowed</th><th>Due</th><th>Status</th><th>Fine</th><th></th></tr></thead><tbody>
     ${loans.map((l) => `<tr><td><div class="title">${esc(l.book.title)}</div><div class="by">${esc(l.book.author)}</div></td>
       <td>${fmtDate(l.borrowed_at)}</td><td>${fmtDate(l.due_date)}</td><td>${statusPill(l)}</td><td>${fineCell(l)}</td>
       <td class="actions">${l.returned_at ? `Returned ${fmtDate(l.returned_at)}` : `<button class="btn sm" data-ret="${l.id}">Return</button>`}</td></tr>`).join("")}
     </tbody></table>` : `<div class="empty">You haven't borrowed anything yet. Find a book in the catalogue.</div>`}</div>`;
   el.onclick = (e) => guarded(async () => {
-    const id = e.target.dataset?.ret; if (!id) return;
-    await api("POST", `/loans/${id}/return`); toast("Book returned."); myLoansView(el);
+    const button = e.target.closest("button");
+    const id = button?.dataset?.ret; if (!id) return;
+    const confirmed = await confirmAction("Return this book?", "Confirm that this borrowed book is being returned.", "Return");
+    if (!confirmed) return;
+    await runWithBusy(button, async () => {
+      await api("POST", `/loans/${id}/return`);
+      toast("Book returned.");
+      myLoansView(el);
+    });
   });
 }
 
 async function allLoansView(el) {
-  el.innerHTML = `<div class="head"><h2>All loans</h2></div>
+  el.innerHTML = `<div class="head"><h2>Borrow records</h2></div>
     <div class="toolbar"><select id="status"><option value="">All</option><option value="active">Active</option>
     <option value="overdue">Overdue</option><option value="returned">Returned</option></select></div><div class="table-wrap" id="list"></div>`;
   const load = async () => {
@@ -193,8 +287,15 @@ async function allLoansView(el) {
   await load();
   $("#status").onchange = () => guarded(load);
   $("#list").onclick = (e) => guarded(async () => {
-    const id = e.target.dataset?.ret; if (!id) return;
-    await api("POST", `/loans/${id}/return`); toast("Marked as returned."); load();
+    const button = e.target.closest("button");
+    const id = button?.dataset?.ret; if (!id) return;
+    const confirmed = await confirmAction("Mark as returned?", "Confirm that this loan has been returned.", "Mark returned");
+    if (!confirmed) return;
+    await runWithBusy(button, async () => {
+      await api("POST", `/loans/${id}/return`);
+      toast("Marked as returned.");
+      load();
+    });
   });
 }
 
@@ -235,8 +336,19 @@ async function usersView(el) {
   $("#addUser").onclick = () => userForm(() => usersView(el));
   el.onclick = (e) => guarded(async () => {
     const d = e.target.dataset; if (!d.role && !d.active) return;
-    await api("PATCH", `/users/${d.role || d.active}`, d.role ? { role: d.to } : { is_active: d.to === "1" });
-    toast("User updated."); usersView(el);
+    const isRoleChange = Boolean(d.role);
+    const title = isRoleChange ? "Change member role?" : d.to === "0" ? "Deactivate account?" : "Reactivate account?";
+    const message = isRoleChange
+      ? `Change this member's role to ${d.to}?`
+      : d.to === "0" ? "This account will no longer be able to sign in." : "This account will be able to sign in again.";
+    const confirmed = await confirmAction(title, message, isRoleChange ? "Change role" : d.to === "0" ? "Deactivate" : "Reactivate", d.to === "0");
+    if (!confirmed) return;
+    const button = e.target.closest("button");
+    await runWithBusy(button, async () => {
+      await api("PATCH", `/users/${d.role || d.active}`, d.role ? { role: d.to } : { is_active: d.to === "1" });
+      toast("User updated.");
+      usersView(el);
+    });
   });
 }
 
@@ -252,10 +364,27 @@ function userForm(done) {
   $("#cancel").onclick = () => modal.close();
   $("#userForm").onsubmit = async (e) => {
     e.preventDefault();
-    try {
-      await api("POST", "/users", { name: $("#u_name").value, email: $("#u_email").value, password: $("#u_pass").value, role: $("#u_role").value });
-      modal.close(); toast("User created."); done();
-    } catch (err) { $("#formErr").textContent = err.message; }
+    const name = $("#u_name").value.trim();
+    const email = $("#u_email").value.trim();
+    const password = $("#u_pass").value;
+    if (!name) {
+      $("#formErr").textContent = "Name is required.";
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      $("#formErr").textContent = "Enter a valid email address.";
+      return;
+    }
+    if (password.length < 6) {
+      $("#formErr").textContent = "Password must be at least 6 characters.";
+      return;
+    }
+    await runWithBusy(e.submitter, async () => {
+      try {
+        await api("POST", "/users", { name, email, password, role: $("#u_role").value });
+        modal.close(); toast("User created."); done();
+      } catch (err) { $("#formErr").textContent = err.message; }
+    });
   };
 }
 
