@@ -30,6 +30,15 @@ A collaborative web-based Library Management System built with a Python/Flask ba
    python run.py
    ```
    Open `http://127.0.0.1:5000` in your browser.
+   To create an administrator on startup, configure `INITIAL_ADMIN_EMAIL` and
+   `INITIAL_ADMIN_PASSWORD` before starting the app. In PowerShell:
+   ```powershell
+   $env:INITIAL_ADMIN_EMAIL = "admin@example.com"
+   $env:INITIAL_ADMIN_PASSWORD = "change-this-for-local-testing"
+   python run.py
+   ```
+   If the configured email already belongs to a non-administrator account,
+   startup stops with an error; choose a different email.
 3. Run the test suite:
    ```bash
    python -m pytest -v
