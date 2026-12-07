@@ -48,10 +48,15 @@ def create_app(config=Config):
         if admin_email:
             from .models import User
 
-            if User.query.first() is None:
+            admin = User.query.filter_by(email=admin_email).first()
+            if admin is None:
                 admin = User(name="Administrator", email=admin_email, role="admin")
                 admin.set_password(admin_password)
                 db.session.add(admin)
                 db.session.commit()
+            elif admin.role != "admin":
+                raise ValueError(
+                    "INITIAL_ADMIN_EMAIL already belongs to a non-administrator account."
+                )
 
     return app
