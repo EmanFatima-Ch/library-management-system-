@@ -1,6 +1,11 @@
+from pathlib import Path
+
 from app import create_app
 from app.config import Config, TestConfig
 from app.extensions import db
+
+
+APP_SOURCE = (Path(__file__).resolve().parents[1] / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
 
 
 class IsolatedConfig(TestConfig):
@@ -29,3 +34,19 @@ def test_api_unknown_route_returns_json_404(client):
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
     assert response.get_json()["error"] == "Not found."
+
+
+def test_confirm_action_popup_function():
+    assert "function confirmAction(title, message, confirmText = \"Confirm\", danger = false)" in APP_SOURCE
+    assert '$("#confirmCancel", confirmModal).onclick = () => finish(false)' in APP_SOURCE
+    assert '$("#confirmAccept", confirmModal).onclick = () => finish(true)' in APP_SOURCE
+    assert "confirmModal.close();" in APP_SOURCE
+    assert "confirmModal.showModal();" in APP_SOURCE
+
+
+def test_toast_popup_function():
+    assert "function toast(msg)" in APP_SOURCE
+    assert 't.textContent = msg;' in APP_SOURCE
+    assert 't.classList.add("show");' in APP_SOURCE
+    assert 'clearTimeout(toast.timer);' in APP_SOURCE
+    assert 't.classList.remove("show")' in APP_SOURCE
