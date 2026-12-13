@@ -5,6 +5,7 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+    DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "t")
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL", "sqlite:///" + os.path.join(ROOT_DIR, "database", "library.db")
     )
