@@ -29,7 +29,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: production_
       url: https://${{ vars.PYTHONANYWHERE_PROD_DOMAIN }}
 
     steps:
