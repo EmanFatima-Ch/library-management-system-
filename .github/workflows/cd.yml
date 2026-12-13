@@ -2,11 +2,12 @@ name: LMS CD Staging
 
 on:
   push:
-    branches: [development]
+    branches: [development, main]
   workflow_dispatch:
 
 jobs:
   deploy-staging:
+    if: github.ref == 'refs/heads/development' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -23,3 +24,22 @@ jobs:
         run: |
           curl -f -s -o /dev/null \
             https://AmnaShafiq.pythonanywhere.com
+
+  deploy-production:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.PYTHONANYWHERE_PROD_DOMAIN }}
+
+    steps:
+      - name: Reload PythonAnywhere web app
+        run: |
+          curl -f -X POST \
+            -H "Authorization: Token ${{ secrets.PYTHONANYWHERE_PROD_API_TOKEN }}" \
+            https://www.pythonanywhere.com/api/v0/user/${{ vars.PYTHONANYWHERE_PROD_USERNAME }}/webapps/${{ vars.PYTHONANYWHERE_PROD_DOMAIN }}/reload/
+
+      - name: Verify live production URL
+        run: |
+          curl -f -s -o /dev/null \
+            https://${{ vars.PYTHONANYWHERE_PROD_DOMAIN }}

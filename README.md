@@ -20,6 +20,10 @@ A collaborative web-based Library Management System built with a Python/Flask ba
 - `development`: Integration and staging branch (`LMS CI Pipeline` and `LMS CD Staging` workflows).
 - Feature and bug-fix branches (`fix/*`, `feature/*`, `docs/*`) merge into `development` via Pull Requests.
 
+## v1.0.2 Production Notes
+- `main` is the production branch; `development` is the staging branch.
+- Required production environment variables: `SECRET_KEY`, `FLASK_ENV=production`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_PASSWORD`.
+
 ## Local Setup & Testing
 1. Install dependencies:
    ```bash
